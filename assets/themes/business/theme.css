@@ -1,0 +1,17 @@
+/* business: neutral, navy accent, Plex + Slabo */
+:root {
+  --font-body:    "IBM Plex Sans", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  --font-label:   var(--font-body);
+  --font-display: "Slabo 27px", Rockwell, Georgia, serif;
+  --font-code:    ui-monospace, Menlo, Consolas, "Liberation Mono", monospace;
+  --display-weight: 400;
+  --display-tracking: 0;
+  --heading-weight: 600;
+  --label-weight: 600;
+
+  --light-bg: #FFFFFF;  --light-surface: #F5F6F7;  --light-ink: #1B1D21;  --light-mute: #5F646D;
+  --light-rule: #D3D6DB; --light-accent: #1F4B7A;  --light-on-accent: #FFFFFF;
+
+  --dark-bg: #15171A;   --dark-surface: #1D2024;   --dark-ink: #E7E9EC;   --dark-mute: #9AA0A9;
+  --dark-rule: #3A3F46; --dark-accent: #8AB4E8;    --dark-on-accent: #0F1114;
+}

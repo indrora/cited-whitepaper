@@ -1,0 +1,9 @@
+{
+  "name": "graphite",
+  "description": "Monochrome. Greys only, near-black accent; IBM Plex Sans throughout, semibold headlines.",
+  "fonts": [
+    {"family": "IBM Plex Sans", "weight": 400, "style": "normal", "file": "ibm-plex-sans-latin-400-normal.woff2"},
+    {"family": "IBM Plex Sans", "weight": 400, "style": "italic", "file": "ibm-plex-sans-latin-400-italic.woff2"},
+    {"family": "IBM Plex Sans", "weight": 600, "style": "normal", "file": "ibm-plex-sans-latin-600-normal.woff2"}
+  ]
+}

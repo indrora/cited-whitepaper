@@ -1,0 +1,299 @@
+---
+name: cited-whitepaper
+description: >
+  Researches a subject and presents it as a short, evidence-backed whitepaper in one standalone
+  HTML file with two tabs: the Paper (research task, background, overview, numbered body
+  sections, key takeaways, optional further research) and a Sources tab where every citation
+  shows the source, why it is relevant, the exact material taken from it (quoted sentence,
+  figure, table, page image, embedded file) and a link to the rest. Use whenever the user wants
+  something researched, investigated or written up AND wants to check where the claims come
+  from: "whitepaper on X", "research brief", "writeup on X with sources", "look into X and cite
+  everything", "what does the evidence say about X", "turn these datasheets/papers/files into a
+  paper". Works from web research, attached files, or both. Prefer this over a plain report or
+  document skill whenever sources, citations, evidence or verifiability matter, even if the
+  user never says "whitepaper".
+---
+
+# Cited whitepaper
+
+A short paper whose every claim can be checked without leaving the file. The reader gets two
+tabs, **Paper** and **Sources**. Each numbered marker in the paper opens the matching source
+entry, which shows the material itself, not just a reference to it.
+
+The point of the format is trust through inspection. A reference list says "believe me, it's in
+there somewhere". A source entry here says "this is the sentence / figure / table I relied on,
+this is why I think it carries the claim, and this is where the rest lives". Write every entry
+so a sceptical reader could disagree with you on the evidence alone.
+
+## Setup: get the skill's files
+
+The builder, themes and fonts live in a repository. If this SKILL.md sits next to
+`scripts/build.py`, use that folder. Otherwise fetch them once per environment (they are
+reused after that):
+
+```bash
+CWP="${CWP_HOME:-$HOME/.cache/cited-whitepaper}"
+if [ -f "$CWP/scripts/build.py" ]; then git -C "$CWP" pull -q --ff-only 2>/dev/null || true
+else git clone -q --depth 1 https://github.com/indrora/cited-whitepaper "$CWP"; fi
+```
+
+Below, `$CWP` means that folder (shell variables may not survive between commands, so use
+the expanded path); `references/…` paths are inside it. If the clone fails
+(no network to GitHub), say so and stop rather than hand-building the page.
+
+## What you produce
+
+One `.html` file, built by `scripts/build.py` from what you write in a work folder:
+
+```
+work/
+├── paper.md        the paper, in Markdown, with [^id] citation markers
+├── sources.json    one entry per source
+├── captures/       the text of each source as you read it (used to check quotations; not shipped)
+└── evidence/       images, page captures and files that paper.md or sources.json point to
+```
+
+The build inlines everything (styles, fonts, script, images, attached files), so the paper opens
+offline and can be mailed or archived as a single file. It follows the reader's light/dark
+setting, with a switch in the top bar. Don't hand-write the HTML or edit the skill's assets per
+paper; look and feel come from a theme pack (see "Themes").
+
+## Workflow
+
+### 1. Pin down the research task
+
+State the task in one or two sentences a reader could use to judge whether the paper succeeded:
+the question, and the scope (what is in, what is deliberately out). If the request is broad,
+choose the most useful reading and say so in the task statement rather than asking, unless the
+readings would produce genuinely different papers.
+
+"Short" means about **900–1,500 words** of prose (tables and figures don't count), **3–5 body
+sections**, and typically **6–15 sources**. When the user says "keep it short", aim for the low
+end. Go longer only if asked, and then set `target_words` in the front matter.
+
+### 2. Research, capturing as you go
+
+Use web search for discovery and read every attached file in full. Favour primary sources
+(standards, datasheets, papers, official statistics, the original report) over pages that
+summarise them; when a secondary source is all you have, say so in its relevance.
+
+**Capture each source when you read it.** Save the text you are reading to
+`captures/<id>.txt` (or keep the downloaded `.pdf` / `.html` there), and write the
+`sources.json` entry at that moment, copying the exact passage and its locator (page, section,
+table number, timestamp) from the capture. The build checks every quotation against the
+capture and refuses to build on a mismatch, because one misquote discredits the whole Sources
+tab.
+
+Where the text comes from matters:
+- If the shell can download the page or PDF, do that: it gives you the real text to quote from
+  and to capture.
+- A fetch tool that returns a model's *summary* of a page is fine for finding facts but is not
+  the source's wording. Material obtained only that way goes in as a `note` (your words, with a
+  locator), not a `quote`.
+- A search-result snippet is never enough to cite. Open the page or don't use it.
+
+Read `$CWP/references/evidence.md` before capturing anything that is not plain text quotation
+(figures, tables, PDF pages, the user's own files, data, non-English or paywalled sources) or
+when unsure how much to quote.
+
+### 3. Write `paper.md`
+
+Front matter, then these top-level headings in this order. The three opening headings and
+`# Key takeaways` are fixed names; the build depends on them.
+
+```markdown
+---
+title: Sink-side USB Power Delivery negotiation
+subtitle: What a device must do to obtain 20 V from a USB-C source.
+date: 2026-12-01
+author: Prepared for A. Reader
+---
+
+# Research task
+The question and its scope, in one or two sentences.
+
+# Background
+What the reader must know before the body makes sense: definitions, the state of play, why
+the question is live. Cited like everything else [^usb-pd-spec].
+
+# Overview
+A few sentences on how the body is organised and why in that order: the route, not the
+findings. (A linked list of the sections is generated under this text.)
+
+# A sink may only request what the source advertised
+Body sections are every other top-level heading. Title them with the point they make, not a
+label. Use ### for sub-headings.
+
+# Second body section
+...
+
+# Key takeaways
+- Three to six bullets a reader could act on, each standing on its own.
+
+# Further research
+- Optional. Open questions the paper could not settle and where one would look next.
+```
+
+Optional front-matter keys: `kicker` (small label above the title, default "White paper"),
+`lang` (default `en`), `theme`, `accent`, `accent_dark` (see "Themes"), `target_words`.
+
+How each part earns its place:
+
+- **Research task** is what the reader measures the paper against. No findings in it.
+- **Background** is only what the body needs. If a paragraph could go without making a later
+  section harder to follow, cut it.
+- **Overview** is a map. Results belong in the takeaways.
+- **Body sections** each make one point and carry the evidence for it. Lead with the claim,
+  then support it. Tables for comparisons; figures where a picture is the evidence.
+- **Key takeaways** are conclusions, not a recap of section titles. No new claims; everything
+  here must already be supported in the body.
+- **Further research** only when real questions remain (conflicting sources, missing data,
+  something out of scope that matters). Otherwise leave the heading out.
+
+Markers: put `[^id]` right after the claim it supports, before the full stop. Two sources:
+`[^a][^b]`. Reuse markers freely. Don't write footnote definitions (`[^id]: ...`); everything
+about a source lives in `sources.json`. Numbers are assigned in order of first appearance.
+
+What to cite: every factual claim in Background and the body a reader could ask "says who?"
+about: numbers, dates, specifications, findings, quotations, anyone's stated position. Your own
+reasoning from cited facts needs no marker, but word it so the reader can tell inference from
+evidence ("taken together, this suggests…"). Where sources disagree, cite both sides.
+
+Figures go in a figure block, which numbers them and lets the caption carry markers:
+
+```markdown
+:::figure
+![Case temperature rising with each load step](evidence/case-temp.png)
+
+Case temperature against time at four loads; data from the bench log [^thermal-log].
+:::
+```
+
+Image paths are local; the build embeds them and rejects remote image URLs (they would break
+the standalone file). Charts and diagrams you make are welcome; say in the caption what data
+they draw on and cite it.
+
+### 4. Write `sources.json`
+
+A list, one entry per source. A source used for several claims is still one entry holding each
+piece of material taken from it.
+
+```json
+[
+  {
+    "id": "usb-pd-spec",
+    "title": "USB Power Delivery Specification, Revision 3.2",
+    "publisher": "USB-IF",
+    "date": "2024-10",
+    "kind": "Standard",
+    "url": "https://www.usb.org/document-library/usb-power-delivery",
+    "accessed": "2026-12-01",
+    "capture": "captures/usb-pd-spec.pdf",
+    "relevance": "The governing specification, so it settles what a compliant sink must do. Used for the message sequence and timing limits. Primary source.",
+    "evidence": [
+      { "type": "quote", "text": "The exact sentence, copied from the capture.", "locator": "§8.3.2, p. 412" },
+      { "type": "note",  "text": "The timing table gives the response timeout as <min>–<max> ms.", "locator": "p. 301, Table 6-68",
+        "url": "https://example.org/usb-pd-r3.2.pdf#page=301" }
+    ]
+  },
+  {
+    "id": "bench-notes",
+    "title": "Bench notes, board rev B",
+    "kind": "User file",
+    "origin": "user",
+    "date": "2026-11-12",
+    "relevance": "First-hand measurements on the board in question. One board, one run, so indicative rather than general.",
+    "evidence": [
+      { "type": "image", "file": "evidence/bench-notes-p2.png", "alt": "Page 2: rail voltages under load", "caption": "Page 2, load table", "locator": "p. 2" },
+      { "type": "file",  "file": "evidence/bench-notes.pdf", "label": "Full bench notes (PDF)" }
+    ]
+  }
+]
+```
+
+Source fields:
+
+| Field | Required | Shown as / used for |
+|---|---|---|
+| `id` | yes | Not shown. Short slug used in `[^id]`. |
+| `title` | yes | Entry heading. The source's own title. |
+| `author`, `publisher`, `date`, `kind` | when known | Byline (repeats are shown once). `kind`: Standard, Datasheet, Paper, Article, Dataset, Forum post, User file… |
+| `relevance` | yes | **Relevance.** One to three sentences: what this source establishes for *this* paper and how much weight it deserves. Not a summary of the source. |
+| `evidence` | yes, ≥ 1 | **Material.** What was actually relied on (types below). After three items the rest fold behind "+ N more". |
+| `url` | for published sources | **Find it.** The most specific address: the page, a section anchor, a DOI. |
+| `origin` | `"user"` for the user's material | URL becomes optional; the user's attached files double as captures. |
+| `capture` | strongly recommended for published sources | Path (or list of paths) to the captured text. Never shipped in the paper. |
+| `accessed`, `found_at` | optional | Shown under Find it. `found_at` for anything a link can't say ("Paywalled; abstract free"). |
+
+Evidence items:
+
+| `type` | Fields | Use for |
+|---|---|---|
+| `quote` | `text`, `locator`; optional `translation`, `lang`, `url`, `checked` | Words copied exactly. Mark omissions with `…`. Line breaks are kept. |
+| `note` | `text` (Markdown), `locator`; optional `label`, `url` | Material in your own words: values read from a table, what a long passage says, a described image, your own computation from the user's data (`"label": "Method (computed for this paper)"`). Shown as "Summarised, not quoted" unless labelled. |
+| `table` | `markdown`, `caption`, `locator` | A few rows transcribed from the source. |
+| `image` | `file`, `alt`, `caption`, `credit`, `locator` | A figure, photo, chart, screenshot or PDF page. Embedded. |
+| `file` | `file`, `label` | A whole document embedded for download. For the user's own files. |
+
+Any item may carry its own `url` (for example `#page=14` on a long PDF) when it points
+somewhere more specific than the source's. Quotes on HTML pages automatically get a "jump to
+passage" link. `note` and `table` text is Markdown, so escape a literal `*` or `_` with `\`.
+
+### 5. Build, then fix what it tells you
+
+```bash
+python $CWP/scripts/build.py work/ -o <output-dir>/<slug>.html
+```
+
+`--check` validates without writing; `--theme NAME` overrides the theme. Every run prints the
+prose word count per part, so cut the longest parts first when over target. The build refuses
+when the structure is wrong, a marker has no source, a source is never cited, a body section
+has no citations, a file is missing, or a quotation is not in its capture. Fix errors at the
+cause: an uncited source means a claim lacks its marker or the source did not earn its place;
+a quotation mismatch means copy it again from the capture. Only when the capture's layout
+splits the passage (columns, a figure mid-sentence) and you have checked it by eye, add
+`"checked": true` to that item. Warnings each point at something a reader would notice; resolve
+them or be able to say why not.
+
+### 6. Check it the way a sceptic would
+
+- Pick the three claims the paper leans on hardest. Open each one's source entry and confirm
+  the material shown says what the sentence claims, at the strength it claims it.
+- If a browser is available, run `python $CWP/scripts/render.py paper.html -o shots/`.
+  It screenshots both tabs in light and dark and reports anything the page tried to fetch.
+  Look for broken figures, overflowing tables and entries with nothing under Material.
+
+### 7. Deliver
+
+Hand over the single `.html` file by whatever route this environment uses for files (it also
+works as a published page, having no external dependencies). In the reply, give the headline
+finding in a sentence or two, mention anything the reader should know about the evidence
+(thin areas, disagreements, sources you could not open), and stop. The paper is the
+deliverable; don't repeat it in chat.
+
+## Themes
+
+A theme pack sets colours for light and dark, the fonts, and a few type settings. Layout is
+shared, so every theme gets the same structure.
+
+```bash
+python $CWP/scripts/build.py --list-themes
+```
+
+- `business` (default): neutral white and grey, navy accent, IBM Plex Sans with Slabo 27px headlines.
+- `graphite`: monochrome, IBM Plex Sans throughout.
+
+Pick one with `theme:` in the front matter (or `--theme`). Use the default unless the user asks
+for something else. A brand or subject colour is one line: `accent: "#0B6E4F"` (a lighter
+variant is derived for dark mode; set `accent_dark` to choose it yourself). To add a theme or
+change one, read `$CWP/references/themes.md`.
+
+## Reference
+
+- `references/evidence.md`: how much to quote; figures, tables, PDF pages; the user's own
+  files; non-English, paywalled and abstract-only sources; writing the relevance line.
+- `references/themes.md`: theme tokens, adding a theme pack, fonts and licences.
+- `scripts/build.py`: builder and validator (standard library; uses `pdftotext` if present).
+- `scripts/render.py`: optional screenshot check (needs Playwright).
+- `assets/`: `template.html` (skeleton), `base.css` (layout), `app.js` (page behaviour),
+  `themes/`, `fonts/`, `vendor/marked.umd.js` (Markdown renderer, MIT).

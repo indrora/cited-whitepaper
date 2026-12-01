@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: researches-technical-topic-from-web
+expected_outcome: |
+  A short whitepaper on sink-side USB PD negotiation for a fixed 20 V contract, delivered as one standalone HTML file with a Paper tab (research task, background, overview, body sections, key takeaways) and a separate Sources tab. Every source entry shows the source, why it is relevant, the material taken from it and a working link. Claims in the body carry citation markers that resolve to source entries.

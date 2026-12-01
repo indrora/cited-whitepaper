@@ -1,0 +1,17 @@
+/* graphite: monochrome, Plex throughout */
+:root {
+  --font-body:    "IBM Plex Sans", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  --font-label:   var(--font-body);
+  --font-display: var(--font-body);
+  --font-code:    ui-monospace, Menlo, Consolas, "Liberation Mono", monospace;
+  --display-weight: 600;
+  --display-tracking: -0.015em;
+  --heading-weight: 600;
+  --label-weight: 600;
+
+  --light-bg: #FFFFFF;  --light-surface: #F4F4F4;  --light-ink: #161616;  --light-mute: #626262;
+  --light-rule: #D0D0D0; --light-accent: #303030;  --light-on-accent: #FFFFFF;
+
+  --dark-bg: #141414;   --dark-surface: #1E1E1E;   --dark-ink: #ECECEC;   --dark-mute: #A0A0A0;
+  --dark-rule: #3C3C3C; --dark-accent: #D8D8D8;    --dark-on-accent: #141414;
+}

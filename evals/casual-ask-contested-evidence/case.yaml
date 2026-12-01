@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: casual-ask-contested-evidence
+expected_outcome: |
+  A short, evidence-backed paper on what the major four-day-week trials found and how strong that evidence is, including the limitations and critiques rather than only the headline results. Delivered as a standalone HTML file with a Paper tab and a Sources tab; each source entry shows what the study or article actually said (quoted or summarised with a locator), why it matters and where to find it.

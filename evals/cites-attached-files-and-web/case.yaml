@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: cites-attached-files-and-web
+expected_outcome: |
+  A short whitepaper assessing the XL1509 thermal margin at 2 A that draws on both the attached files and published material (at least the manufacturer datasheet). The attached files appear as sources in their own right with the actual material shown (quoted lines, the plot image embedded, data rows or values). The result is a single HTML file with nothing fetched from the network when opened.
+context:
+  scaffold_script: place-files.sh

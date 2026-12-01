@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="__LANG__" data-theme="__THEME_NAME__">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="generator" content="cited-whitepaper">
+<meta name="color-scheme" content="light dark">
+<title>__TITLE__</title>
+<script>
+  // Apply a saved light/dark choice before first paint; otherwise the system setting decides.
+  try { var s = localStorage.getItem('cwp-scheme'); if (s === 'light' || s === 'dark') document.documentElement.setAttribute('data-scheme', s); } catch (e) {}
+</script>
+<style>
+/* ── Fonts (embedded by the build from the theme pack) ── */
+/*__FONTS__*/
+/* ── Theme pack ── */
+/*__THEME__*/
+/* ── Per-paper overrides (front matter: accent) ── */
+/*__OVERRIDES__*/
+/* ── Layout and components ── */
+/*__BASE__*/
+</style>
+</head>
+<body>
+
+<header class="bar">
+  <div class="bar-inner">
+    <span class="bar-id label" id="bar-id"></span>
+    <div class="bar-tools">
+      <button class="scheme" id="scheme" type="button" aria-label="Colour scheme"><span class="scheme-dot" aria-hidden="true"></span><span id="scheme-label">Auto</span></button>
+      <div class="tabs" role="tablist" aria-label="Paper and sources">
+        <button class="tab" role="tab" id="tab-paper" aria-controls="panel-paper" aria-selected="true">Paper</button>
+        <button class="tab" role="tab" id="tab-sources" aria-controls="panel-sources" aria-selected="false" tabindex="-1">Sources <span class="count" id="src-count">0</span></button>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main>
+  <article id="panel-paper" role="tabpanel" aria-labelledby="tab-paper"></article>
+  <section id="panel-sources" role="tabpanel" aria-labelledby="tab-sources" hidden></section>
+  <noscript><p style="padding:48px 0">This paper is rendered in the browser; enable JavaScript to read it.</p></noscript>
+</main>
+
+<script type="application/json" id="wp-data">__DATA__</script>
+<script>__MARKED__</script>
+<script>__APP__</script>
+</body>
+</html>

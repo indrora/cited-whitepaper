@@ -1,0 +1,10 @@
+{
+  "name": "business",
+  "description": "Default. Neutral white and grey with a navy accent; IBM Plex Sans for text, Slabo 27px for headlines.",
+  "fonts": [
+    {"family": "IBM Plex Sans", "weight": 400, "style": "normal", "file": "ibm-plex-sans-latin-400-normal.woff2"},
+    {"family": "IBM Plex Sans", "weight": 400, "style": "italic", "file": "ibm-plex-sans-latin-400-italic.woff2"},
+    {"family": "IBM Plex Sans", "weight": 600, "style": "normal", "file": "ibm-plex-sans-latin-600-normal.woff2"},
+    {"family": "Slabo 27px",    "weight": 400, "style": "normal", "file": "slabo-27px-latin-400-normal.woff2"}
+  ]
+}
