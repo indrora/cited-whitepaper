@@ -22,6 +22,7 @@ import argparse
 import hashlib
 import json
 import math
+import re
 import sys
 from pathlib import Path
 from xml.sax.saxutils import escape
@@ -55,6 +56,7 @@ STYLE = """<style>
 .cwp-fig .msg.accent{stroke:var(--accent,#1F4B7A)}
 .cwp-fig .head{fill:var(--ink,#1B1D21)}
 .cwp-fig .head.accent{fill:var(--accent,#1F4B7A)}
+.cwp-fig .accentfill{fill:var(--accent,#1F4B7A)}
 </style>"""
 
 SERIES_STYLE = [("s1", "f1", ""), ("s2", "f2", "6 4"), ("s3", "f3", "2 3")]
@@ -66,10 +68,25 @@ def t(x, y, s, cls="", anchor="start", extra=""):
     return f'<text x="{x:.1f}" y="{y:.1f}"{c}{a}{extra}>{escape(str(s))}</text>'
 
 
+UNIT_RE = re.compile(r"^(?:[kMGmµun]?(?:V|A|W|Hz|s|Ω|F|H|B|b|bps)|%|°C|°F|ms|µs|ns|min|h|dB|mm|cm|m|kg|g|x|×)[.,;:)]*$")
+
+
+def _tokens(text: str) -> list[str]:
+    """Words, with signs and units glued to their numbers so a value never splits across lines."""
+    out: list[str] = []
+    for w in str(text).split():
+        if out and (out[-1] in ("≤", "≥", "±", "<", ">", "~", "≈") or
+                    (UNIT_RE.match(w) and re.search(r"\d[\d.,–-]*$", out[-1]))):
+            out[-1] += "\u00a0" + w
+        else:
+            out.append(w)
+    return out
+
+
 def wrap(text: str, width_px: float, size: float = FONT) -> list[str]:
     per = max(6, int(width_px / (CHAR * size / FONT)))
     lines, cur = [], ""
-    for w in str(text).split():
+    for w in _tokens(text):
         if cur and len(cur) + 1 + len(w) > per:
             lines.append(cur)
             cur = w
@@ -222,101 +239,217 @@ def bar(spec: dict, uid: str) -> str:
 
 # ── compare ──────────────────────────────────────────────────────────────────
 
+def _cell(c):
+    if c is None:
+        return None
+    return {"text": c} if isinstance(c, str) else dict(c)
+
+
 def compare(spec: dict, uid: str) -> str:
+    """Two processes as parallel step-by-step flows, stages aligned across the lanes."""
     lanes = spec["lanes"]
     if len(lanes) != 2:
         raise SystemExit("compare: give exactly two lanes")
-    rows = spec["rows"]
-    has_labels = any(r.get("label") for r in rows)
-    LW = 120 if has_labels else 0
-    gap = 14
+    stages = spec.get("stages") or spec.get("rows")
+    focus = set(spec.get("highlight", []))                 # actors whose steps are the point (e.g. your firmware)
+    has_labels = any(st.get("label") for st in stages)
+    LW = 92 if has_labels else 0
+    gap = 26
     colw = (W - LW - gap) / 2
     xs = [LW, LW + colw + gap]
-    out = []
+    cx = [x + colw / 2 for x in xs]
+    lh = 15
+    out = [f'<defs><marker id="fa{uid}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">'
+           f'<path d="M0,0 L10,5 L0,10 z" class="head"/></marker></defs>']
     for i, name in enumerate(lanes):
         out.append(t(xs[i] + 2, 16, name, "strong"))
         out.append(f'<line x1="{xs[i]}" y1="24" x2="{xs[i] + colw}" y2="24" class="s2" stroke-width="1.5"/>')
-    y = 36
-    lh = 15
-    for r in rows:
-        cells = r.get("cells")
-        shared = r.get("same") or (cells and len(cells) == 1)
+    y = 40
+    prev_bottom = [None, None]
+    num = [0, 0]
+
+    def badge(x, yy, n, hot):
+        return (f'<circle cx="{x:.1f}" cy="{yy:.1f}" r="9" class="{"f1" if hot else "f2"}"/>'
+                f'<text x="{x:.1f}" y="{yy + 4:.1f}" text-anchor="middle" class="small strong" style="fill:var(--bg,#fff)">{n}</text>')
+
+    def arrow(i, y_to, dashed=False, label=None):
+        if prev_bottom[i] is None:
+            return []
+        d = ' stroke-dasharray="3 3"' if dashed else ""
+        r = [f'<line x1="{cx[i]:.1f}" y1="{prev_bottom[i]:.1f}" x2="{cx[i]:.1f}" y2="{y_to - 2:.1f}" class="s3" stroke-width="1.3"{d} marker-end="url(#fa{uid})"/>']
+        if label:
+            r.append(t(cx[i] + 8, (prev_bottom[i] + y_to) / 2 + 4, label, "mute small"))
+        return r
+
+    for st in stages:
+        shared = st.get("same") or (st.get("cells") is not None and len(st["cells"]) == 1)
+        gap_y = 30 if any(c and (_cell(c) or {}).get("time") for c in (st.get("cells") or [])) or st.get("time") else 22
+        y += gap_y if prev_bottom[0] is not None else 0
         if shared:
-            text = r.get("text") or (cells[0] if cells else "")
-            lines = wrap(text, W - LW - 24)
-            h = len(lines) * lh + 14
-            out.append(f'<rect x="{LW}" y="{y}" width="{W - LW}" height="{h}" class="box shared"/>')
-            out += [t(LW + W / 2 - LW / 2, y + 18 + k * lh, ln, "mute", "middle") for k, ln in enumerate(lines)]
+            c = _cell(st.get("cells", [None])[0]) if st.get("cells") else {"text": st.get("text", ""), "actor": st.get("actor")}
+            c = c or {"text": st.get("text", "")}
+            lines = wrap(c["text"], W - LW - 120)
+            tagged = bool(c.get("actor"))
+            h = max(len(lines) * lh + (28 if tagged else 16), 34)
+            for i in (0, 1):
+                out += arrow(i, y, label=st.get("time") if i == 0 else None)
+            out.append(f'<rect x="{LW}" y="{y}" width="{W - LW}" height="{h}" rx="3" class="box shared"/>')
+            tx = LW + 30
+            ty = y + 18
+            if tagged:
+                out.append(t(tx, ty, c["actor"].upper(), "mute small strong", "start", ' letter-spacing="0.06em"'))
+                ty += 15
+            out += [t(tx, ty + k * lh, ln) for k, ln in enumerate(lines)]
+            num = [num[0] + 1, num[1] + 1]
+            out.append(badge(LW + 14, y + 14, num[0], False))
+            if num[1] != num[0]:
+                out.append(badge(W - 14, y + 14, num[1], False))
+            prev_bottom = [y + h, y + h]
         else:
-            wrapped = [wrap(c, colw - 22) if c else [] for c in cells]
-            h = max(1, max(len(w) for w in wrapped)) * lh + 14
-            for i, w in enumerate(wrapped):
-                if not w:
-                    out.append(t(xs[i] + colw / 2, y + h / 2 + 4, "—", "mute", "middle"))
+            cells = [_cell(c) for c in st["cells"]]
+            wrapped = [wrap(c["text"], colw - 46) if c else [] for c in cells]
+            h = max(34, max((len(w) * lh + (28 if c and c.get("actor") else 16)) for w, c in zip(wrapped, cells)))
+            for i, (c, w) in enumerate(zip(cells, wrapped)):
+                if c is None:
+                    out += arrow(i, y + h + 2, dashed=True)
+                    out.append(t(cx[i] + 8, y + h / 2 + 4, "no such step", "mute small"))
+                    prev_bottom[i] = y + h + 2 if prev_bottom[i] is not None else None
                     continue
-                diff = r.get("diff", True)
-                out.append(f'<rect x="{xs[i]}" y="{y}" width="{colw}" height="{h}" class="box{" diff" if diff else ""}"/>')
-                out += [t(xs[i] + 10, y + 18 + k * lh, ln) for k, ln in enumerate(w)]
-        if r.get("label"):
-            out += [t(0, y + 18 + k * lh, ln, "mute small strong") for k, ln in enumerate(wrap(r["label"], LW - 12))]
-        y += h + 8
-    if spec.get("legend", True):
-        out.append(f'<rect x="{LW}" y="{y + 4}" width="14" height="10" class="box diff"/>')
-        out.append(t(LW + 20, y + 13, "differs between the two", "mute small"))
-        out.append(f'<rect x="{LW + 190}" y="{y + 4}" width="14" height="10" class="box shared"/>')
-        out.append(t(LW + 210, y + 13, "same in both", "mute small"))
-        y += 22
-    return svg(y + 4, out, spec, uid)
+                out += arrow(i, y, label=c.get("time"))
+                hot = c.get("actor") in focus or c.get("highlight")
+                out.append(f'<rect x="{xs[i]}" y="{y}" width="{colw}" height="{h}" rx="3" class="box{" diff" if hot else ""}"/>')
+                num[i] += 1
+                out.append(badge(xs[i] + 14, y + 14, num[i], hot))
+                ty = y + 18
+                if c.get("actor"):
+                    out.append(t(xs[i] + 30, ty, c["actor"].upper(), ("small strong" if hot else "mute small strong"), "start",
+                                 ' letter-spacing="0.06em"' + (' style="fill:var(--accent,#1F4B7A)"' if hot else "")))
+                    ty += 15
+                out += [t(xs[i] + 30, ty + k * lh, ln) for k, ln in enumerate(w)]
+                prev_bottom[i] = y + h
+        if st.get("label"):
+            out += [t(0, y + 18 + k * lh, ln, "mute small strong") for k, ln in enumerate(wrap(st["label"], LW - 10, 11))]
+        y += h
+    if focus and spec.get("legend", True):
+        y += 18
+        out.append(f'<rect x="{LW}" y="{y}" width="14" height="10" rx="2" class="box diff"/>')
+        out.append(t(LW + 20, y + 9, spec.get("highlight_label", "steps done by " + ", ".join(sorted(focus))), "mute small"))
+        out.append(f'<rect x="{LW + 300}" y="{y}" width="14" height="10" rx="2" class="box shared"/>')
+        out.append(t(LW + 320, y + 9, "same in both", "mute small"))
+        y += 12
+    return svg(y + 8, out, spec, uid)
 
 
 # ── sequence ─────────────────────────────────────────────────────────────────
 
 def sequence(spec: dict, uid: str) -> str:
-    actors = spec["actors"]
+    """Messages between 2-4 parties over time, with optional side notes and a signal track."""
+    actors = [a if isinstance(a, dict) else {"name": a} for a in spec["actors"]]
+    names = [a["name"] for a in actors]
     n = len(actors)
     if not 2 <= n <= 4:
         raise SystemExit("sequence: 2 to 4 actors")
-    margin = 70
-    timed = [str(x["time"]) for x in spec["steps"] if x.get("time")]
-    right = max(margin, 24 + max((len(x) for x in timed), default=0) * CHAR * 0.92)   # room for timing notes
-    xs = [margin + i * (W - margin - right) / (n - 1) for i in range(n)]
-    pos = {a: xs[i] for i, a in enumerate(actors)}
+    steps = spec["steps"]
+    track = spec.get("track")
+    has_left = any(s.get("left") for s in steps)
+    has_right = any(s.get("right") for s in steps)
+    has_time = any(s.get("time") for s in steps)
+    TW = 84 if track else 0
+    LM = 128 if has_left else 60
+    RM = (146 if (has_right or has_time) else 60) + TW
+    xs = [LM + i * (W - LM - RM) / (n - 1) for i in range(n)]
+    pos = dict(zip(names, xs))
     out = []
     head = f"ah{uid}"
     out.append(f'<defs><marker id="{head}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">'
                f'<path d="M0,0 L10,5 L0,10 z" class="head"/></marker>'
                f'<marker id="{head}a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">'
                f'<path d="M0,0 L10,5 L0,10 z" class="head accent"/></marker></defs>')
+    top_h = 42 if any(a.get("sub") for a in actors) else 28
     for a in actors:
-        bw = max(80, len(a) * CHAR + 20)
-        out.append(f'<rect x="{pos[a] - bw / 2:.1f}" y="4" width="{bw:.1f}" height="26" class="box"/>')
-        out.append(t(pos[a], 21, a, "strong", "middle"))
-    y = 54
+        sub = a.get("sub", "")
+        bw = max(92, len(a["name"]) * CHAR + 24, len(sub) * CHAR * 0.85 + 16)
+        out.append(f'<rect x="{pos[a["name"]] - bw / 2:.1f}" y="4" width="{bw:.1f}" height="{top_h}" rx="3" class="box"/>')
+        out.append(t(pos[a["name"]], 21, a["name"], "strong", "middle"))
+        if sub:
+            out.append(t(pos[a["name"]], 36, sub, "mute small", "middle"))
+    y = top_h + 30
     body = []
-    for s in spec["steps"]:
+    rows = []                                   # (y_top, y_bottom, step) for the track
+    side_w_l, side_w_r = LM - 22, RM - TW - 22
+    for s in steps:
+        y_top = y - 14
         if "note" in s:
-            over = s.get("over", actors)
+            over = s.get("over", names)
             xa, xb = min(pos[o] for o in over), max(pos[o] for o in over)
-            w = min(xs[-1] - xs[0] + 120, max(200, xb - xa + 60))
+            w = max(150, xb - xa + 60)
+            w = min(w, xs[-1] - xs[0] + 100)
             lines = wrap(s["note"], w - 16, 11)
             h = len(lines) * 14 + 10
-            cx = min(max((xa + xb) / 2, w / 2 + 4), xs[-1] + 60 - w / 2)   # keep the note inside the lanes
-            body.append(f'<rect x="{cx - w / 2:.1f}" y="{y - 6}" width="{w:.1f}" height="{h}" class="band"/>')
-            body += [t(cx, y + 8 + k * 14, ln, "small", "middle") for k, ln in enumerate(lines)]
-            y += h + 10
-            continue
-        a, b = pos[s["from"]], pos[s["to"]]
-        cls = "msg" + (" reply" if s.get("reply") else "") + (" accent" if s.get("accent") else "")
-        mk = f"{head}a" if s.get("accent") else head
-        lines = wrap(s.get("label", ""), abs(b - a) - 12, 11)
-        body += [t((a + b) / 2, y + k * 14, ln, "small" + (" strong" if s.get("accent") else ""), "middle") for k, ln in enumerate(lines)]
-        y += (len(lines) - 1) * 14 + 6
-        body.append(f'<line x1="{a:.1f}" y1="{y}" x2="{b + (-3 if b > a else 3):.1f}" y2="{y}" class="{cls}" stroke-width="1.5" marker-end="url(#{mk})"/>')
-        if s.get("time"):
-            body.append(t(xs[-1] + 14, y + 4, s["time"], "mute small"))
-        y += 28
-    for a in actors:
-        out.append(f'<line x1="{pos[a]:.1f}" y1="30" x2="{pos[a]:.1f}" y2="{y - 10}" class="life"/>')
+            c = min(max((xa + xb) / 2, xs[0] - 50 + w / 2), xs[-1] + 50 - w / 2)
+            body.append(f'<rect x="{c - w / 2:.1f}" y="{y - 6}" width="{w:.1f}" height="{h}" rx="3" class="band"/>')
+            body += [t(c, y + 8 + k * 14, ln, "small", "middle") for k, ln in enumerate(lines)]
+            y += h + 14
+        else:
+            a, b = pos[s["from"]], pos[s["to"]]
+            cls = "msg" + (" reply" if s.get("reply") else "") + (" accent" if s.get("accent") else "")
+            mk = f"{head}a" if s.get("accent") else head
+            lines = wrap(s.get("label", ""), abs(b - a) - 12, 11)
+            body += [t((a + b) / 2, y + k * 14, ln, "small" + (" strong" if (s.get("accent") or not s.get("reply")) else " mute"), "middle")
+                     for k, ln in enumerate(lines)]
+            y += (len(lines) - 1) * 14 + 7
+            body.append(f'<line x1="{a:.1f}" y1="{y}" x2="{b + (-3 if b > a else 3):.1f}" y2="{y}" class="{cls}" stroke-width="1.6" marker-end="url(#{mk})"/>')
+            side_lines = 0
+            if s.get("left"):
+                ls = wrap(s["left"], side_w_l, 11)
+                body += [t(xs[0] - 14, y - 6 + k * 13, ln, "mute small", "end") for k, ln in enumerate(ls)]
+                side_lines = max(side_lines, len(ls))
+            right = s.get("right") or s.get("time")
+            if right:
+                ls = wrap(right, side_w_r, 11)
+                body += [t(xs[-1] + 14, y - 6 + k * 13, ln, "mute small" + (" accentfill" if s.get("accent") else "")) for k, ln in enumerate(ls)]
+                side_lines = max(side_lines, len(ls))
+            y += 30 + max(0, side_lines - 2) * 13
+        rows.append((y_top, y - 14, s))
+    for xa in xs:
+        out.append(f'<line x1="{xa:.1f}" y1="{4 + top_h}" x2="{xa:.1f}" y2="{y - 10}" class="life"/>')
+    if track:
+        lo, hi = track.get("min", 0), track.get("max")
+        vals = [s.get("track") for s in steps]
+        known = [v for v in vals if v is not None]
+        hi = hi if hi is not None else max(known)
+        x0, x1 = W - TW + 16, W - 22
+        X = lambda v: x0 + (v - lo) / ((hi - lo) or 1) * (x1 - x0)
+        body.append(t((x0 + x1) / 2, 18, track.get("name", "Signal"), "strong", "middle"))
+        for tk in track.get("ticks", [lo, hi]):
+            body.append(f'<line x1="{X(tk):.1f}" y1="{top_h - 2}" x2="{X(tk):.1f}" y2="{y - 10}" class="grid"/>')
+            body.append(t(X(tk), top_h - 6, f'{fmt(tk)}{track.get("unit", "")}', "mute small", "middle"))
+        cur = track.get("start", known[0] if known else lo)
+        pts = [(X(cur), top_h + 6)]
+        for (yt, yb, s), v in zip(rows, vals):
+            if v is None:
+                continue
+            if s.get("ramp"):
+                pts += [(X(cur), yt), (X(v), yb)]
+            else:
+                pts += [(X(cur), yt), (X(v), yt)]
+            cur = v
+        pts.append((X(cur), y - 10))
+        body.append(f'<polyline points="{" ".join(f"{px:.1f},{py:.1f}" for px, py in pts)}" class="s1" stroke-width="2.2" stroke-linejoin="round"/>')
+        for (yt, yb, s) in rows:
+            if s.get("track_note"):
+                body.append(t(x0 - 4, (yt + yb) / 2 + 4, s["track_note"], "mute small", "end"))
+    lg = spec.get("legend")
+    if lg:
+        y += 6
+        lx = 0
+        items = [("accent", f"{head}a", "msg accent"), ("message", head, "msg"), ("reply", head, "msg reply")]
+        for key, mk, cls in items:
+            if key in lg:
+                out.append(f'<line x1="{lx}" y1="{y}" x2="{lx + 30}" y2="{y}" class="{cls}" stroke-width="1.6" marker-end="url(#{mk})"/>')
+                out.append(t(lx + 38, y + 4, lg[key], "mute small"))
+                lx += 38 + len(lg[key]) * CHAR * 0.92 + 26
+        y += 16
     return svg(y, out + body, spec, uid)
 
 

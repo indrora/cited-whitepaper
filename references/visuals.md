@@ -19,31 +19,40 @@ What the figure shows and where its numbers come from [^source-id].
 Every spec accepts `alt` (read aloud by screen readers; say what the figure shows, not what it
 is). Keep labels short: the figure is 660 px wide.
 
-## compare: two processes side by side
+## compare: two processes side by side, step by step
 
-The default for "A versus B". One lane per process; one row per step. Shared steps span both
-lanes in a dashed box; steps that differ get an accent outline, so the reader sees at a glance
-where the two ways part.
+The default for "A versus B" when A and B are ways of doing something. Each lane is a flow:
+numbered steps joined by arrows, read top to bottom. Stages line up across the lanes, so the
+reader can follow either route on its own or compare them stage by stage. Each step names who
+does it; steps done by a `highlight` actor are outlined in the accent colour, which is how the
+figure answers "what do I take on if I choose this route?". Shared stages span both lanes.
 
 ```json
 {
   "type": "compare",
-  "alt": "Firmware sink versus standalone controller, step by step",
-  "lanes": ["Firmware sink (MCU + PHY)", "Standalone controller"],
-  "rows": [
-    {"label": "Attach",  "same": true, "text": "Present Rd on CC; source applies 5 V"},
-    {"label": "Listen",  "cells": ["Firmware decodes BMC and answers GoodCRC", "Done in silicon"]},
-    {"label": "Choose",  "cells": ["Code picks the 20 V PDO", "A resistor selects the voltage"]},
-    {"label": "Extra",   "cells": ["Logs every contract to flash", null]}
+  "alt": "Firmware sink and standalone controller as step-by-step flows",
+  "lanes": ["FUSB302B + MCU firmware", "Standalone controller"],
+  "highlight": ["Your firmware"],
+  "highlight_label": "steps your firmware has to perform",
+  "stages": [
+    {"label": "Attach", "same": true, "actor": "Source and sink", "text": "Sink presents Rd on CC; source applies 5 V"},
+    {"label": "Choose", "cells": [
+        {"actor": "Your firmware", "text": "Parses the PDO list and finds the 20 V entry"},
+        {"actor": "Controller", "text": "Matches its stored PDO or VSET strap"}]},
+    {"label": "Request", "cells": [
+        {"actor": "Your firmware", "text": "Builds the Request; the PHY sends it", "time": "within tSenderResponse"},
+        {"actor": "Controller", "text": "Sends the Request", "time": "within tSenderResponse"}]},
+    {"label": "Log", "cells": [{"actor": "Your firmware", "text": "Writes the contract to flash"}, null]}
   ]
 }
 ```
 
-- `label` (optional): row name in the left margin.
-- `same: true` + `text`: a step both share. `cells: [a, b]`: what each does; `null` shows a dash
-  (the step doesn't exist on that side). Add `"diff": false` to a row whose cells differ only in
-  wording.
-- `legend: false` hides the key under the figure.
+- `stages` in order. `label` (optional) names the stage in the left margin.
+- Shared stage: `same: true` with `text` and optional `actor`.
+- Per-lane stage: `cells: [a, b]`, each `{actor, text, time, highlight}` or a plain string;
+  `null` means that route has no such step (the arrow runs past it, dashed).
+- `time` prints beside the arrow leading into that step.
+- `highlight`: actors whose steps are the point; `highlight: true` on a single cell also works.
 
 Compare outcomes (numbers) with `bar` or a table instead; `compare` is for how things are done.
 
@@ -52,21 +61,31 @@ Compare outcomes (numbers) with `bar` or a table instead; `compare` is for how t
 ```json
 {
   "type": "sequence",
-  "alt": "USB PD message sequence from attach to 20 V",
-  "actors": ["Source", "Sink"],
+  "alt": "USB PD exchange from attach to 20 V, with VBUS alongside",
+  "actors": [{"name": "Source", "sub": "charger, Rp on CC"}, {"name": "Sink", "sub": "your device"}],
+  "track": {"name": "VBUS", "unit": " V", "min": 0, "max": 20, "ticks": [5, 20], "start": 5},
+  "legend": {"accent": "the one message the sink composes", "message": "source message", "reply": "acknowledgement"},
   "steps": [
-    {"from": "Source", "to": "Sink", "label": "Source_Capabilities"},
-    {"from": "Sink", "to": "Source", "label": "GoodCRC", "reply": true},
-    {"note": "Sink must reply within tSenderResponse", "over": ["Source", "Sink"]},
-    {"from": "Sink", "to": "Source", "label": "Request (20 V)", "accent": true, "time": "≤ 30 ms"}
+    {"from": "Source", "to": "Sink", "label": "Source_Capabilities", "left": "within 250 ms of 5 V"},
+    {"from": "Sink", "to": "Source", "label": "GoodCRC", "reply": true, "right": "starts within 195 µs"},
+    {"from": "Sink", "to": "Source", "label": "Request (20 V)", "accent": true, "right": "respond within 15 ms"},
+    {"note": "Source ramps VBUS from 5 V to 20 V", "over": ["Source"], "track": 20, "ramp": true}
   ]
 }
 ```
 
-2–4 actors. Message fields: `reply` (dashed), `accent` (highlighted, for the step the paper is
-about), `time` (right-margin annotation). Notes span the actors listed in `over`. To compare
-two protocols, draw two sequences with the same actors, one after the other, and say in the
-second caption what changed.
+- 2–4 `actors`, as names or `{name, sub}` (a one-line subtitle under the name).
+- Message steps: `from`, `to`, `label`; `reply` (dashed), `accent` (the step the paper is
+  about); `left` and `right` put timing or behaviour notes beside the sender's and receiver's
+  side (`time` is an alias for `right`).
+- Notes: `note` text spanning the actors in `over`.
+- `track` adds a signal column on the right (a voltage, a state, a buffer level) that moves in
+  step with the messages: give a step a `track` value to change it there, with `ramp: true` to
+  slope through that step instead of jumping; `track_note` labels it.
+- `legend` keys: `accent`, `message`, `reply`; include only those you use.
+
+To compare two protocols, draw two sequences with the same actors, one after the other, and
+say in the second caption what changed. Values keep their units on one line automatically.
 
 ## line: values over time or against a variable
 

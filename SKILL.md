@@ -192,10 +192,13 @@ Show what the reader would otherwise have to picture. A short paper usually carr
 four figures or tables, and every comparison of two processes, designs or methods should
 have one:
 
-- **Two processes side by side** → `compare`: one lane each, shared steps span both, steps
-  that differ are outlined. Use it whenever the paper weighs one way of doing something
-  against another.
-- **Exchanges between parties** (protocols, handshakes, workflows) → `sequence`.
+- **Two processes side by side** → `compare`: each route as a numbered step-by-step flow,
+  stages aligned across the two, each step tagged with who does it, and the steps the reader
+  would take on highlighted. Use it whenever the paper weighs one way of doing something
+  against another. A table of attributes is not a substitute: it hides the order of events.
+- **Exchanges between parties** (protocols, handshakes, workflows) → `sequence`, with timing
+  notes beside the arrows and, where a quantity changes as the messages go by (a bus voltage,
+  a state), a signal track alongside.
 - **Numbers over time or against a variable** → `line`, with limits and thresholds drawn in.
 - **Magnitudes across a few items** → `bar`.
 - **Many exact values** → a Markdown table.
