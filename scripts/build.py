@@ -245,6 +245,18 @@ def split_h1(body: str) -> list[tuple[str, str]]:
     return [(t, "\n".join(lines).strip()) for t, lines in parts]
 
 
+def inline_svg(p: Path, alt: str) -> str:
+    """Inline an SVG so the page's theme tokens reach it; strip anything active."""
+    s = p.read_text(encoding="utf-8")
+    s = re.sub(r"<\?xml[^>]*\?>|<!DOCTYPE[^>]*>|<!--.*?-->", "", s, flags=re.S)
+    s = re.sub(r"(?is)<(script|foreignObject)\b.*?</\1>", "", s)
+    s = re.sub(r"(?i)\son\w+\s*=\s*(\"[^\"]*\"|'[^']*')", "", s)
+    s = re.sub(r"(?i)(href\s*=\s*[\"'])\s*(javascript:|https?:)[^\"']*", r"\1#", s)
+    if alt and "aria-label" not in s[:400]:
+        s = re.sub(r"<svg\b", f'<svg role="img" aria-label="{htmllib.escape(alt)}"', s, count=1)
+    return " ".join(s.split())          # one line, so Markdown keeps it as a single HTML block
+
+
 def embed_body_images(md: str, workdir: Path, rep: Report, where: str) -> str:
     def local(src: str) -> str | None:
         if src.startswith("data:"):
@@ -261,7 +273,11 @@ def embed_body_images(md: str, workdir: Path, rep: Report, where: str) -> str:
         return data_uri(p)
 
     def md_sub(m: re.Match) -> str:
-        uri = local(m.group(2))
+        src = m.group(2)
+        if src.lower().endswith(".svg") and not re.match(r"^[a-z]+:", src, re.I):
+            p = resolve(workdir, src, rep, f"{where}: figure")
+            return inline_svg(p, m.group(1)) if p else m.group(0)
+        uri = local(src)
         return f"![{m.group(1)}]({uri}{m.group(3) or ''})" if uri else m.group(0)
 
     def html_sub(m: re.Match) -> str:
@@ -589,6 +605,27 @@ def style_check(paper: dict, rep: Report) -> None:
             words = re.findall(r"[A-Za-z']+", para.strip())
             if len(words) >= 8 and not re.match(r"^\s*([-*+]|\d+\.)\s", para):
                 openings.setdefault(" ".join(words[:2]).lower(), []).append(title)
+    # Visuals: comparisons and number-heavy passages should be shown, not only told.
+    def visuals(md: str) -> int:
+        return len(re.findall(r"(?m)^:::\s*figure|<svg\b|!\[[^\]]*\]\(|^\s*\|?\s*:?-{3,}", strip_code(md)))
+    COMPARE_RE = re.compile(r"\b(versus|vs\.?|compared (?:with|to)|whereas|unlike|by contrast|in contrast|instead of|"
+                            r"rather than|differs?|difference|trade-?offs?|alternatives?)\b", re.I)
+    NUM_RE = re.compile(r"\b\d+(?:[.,]\d+)?\s?(?:%|°C|°F|[kMG]?Hz|[mµk]?[AVW]|ms|µs|ns|s|min|h|kg|g|mm|cm|m|dB|Ω|x|×)(?![\w])")
+    body = paper.get("sections", [])
+    if body and not any(visuals(s["md"]) for s in body):
+        rep.warn("paper.md: no figures or tables in the body. Where the paper compares processes or options, or leans on "
+                 "numbers, show it: a compare or sequence diagram, a chart, or a table (scripts/figures.py).")
+    for sec in body:
+        text = prose_only(sec["md"])
+        if visuals(sec["md"]):
+            continue
+        n_cmp, n_num = len(COMPARE_RE.findall(text)), len(NUM_RE.findall(text))
+        if n_cmp >= 3:
+            rep.warn(f"paper.md § {sec['title']}: compares things ({n_cmp} comparison words) with no figure or table; "
+                     "a side-by-side (figures.py compare), a chart or a table would let the reader see the difference")
+        elif n_num >= 8:
+            rep.warn(f"paper.md § {sec['title']}: {n_num} figures with units in the prose and no table or chart to hold them")
+
     repeats = {k: v for k, v in openings.items() if len(v) >= 3}
     for k, v in repeats.items():
         rep.warn(f"paper.md: {len(v)} paragraphs open with '{k}…' ({', '.join(dict.fromkeys(v))}); vary the openings")

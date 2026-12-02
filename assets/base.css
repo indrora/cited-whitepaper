@@ -114,6 +114,7 @@ main { max-width: calc(var(--gutter) + var(--measure) + 48px); margin: 0 auto; p
 .prose figure { margin-left: 0; margin-right: 0; }
 .prose figure > p { margin: 0; }
 .prose figure img, .prose p > img:only-child { display: block; border: 1px solid var(--rule); background: #fff; }
+.prose svg.cwp-fig { display: block; width: 100%; height: auto; overflow: visible; }
 .prose figcaption { margin-top: 8px; font-size: 13.5px; line-height: 1.45; color: var(--mute); }
 .prose figcaption .fig-n { font-weight: var(--heading-weight, 600); color: var(--ink); margin-right: 6px; }
 .table-wrap { overflow-x: auto; border-top: 1px solid var(--ink); border-bottom: 1px solid var(--ink); }

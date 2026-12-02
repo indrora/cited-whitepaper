@@ -186,6 +186,27 @@ about: numbers, dates, specifications, findings, quotations, anyone's stated pos
 reasoning from cited facts needs no marker, but word it so the reader can tell inference from
 evidence ("taken together, this suggests…"). Where sources disagree, cite both sides.
 
+### Visuals
+
+Show what the reader would otherwise have to picture. A short paper usually carries two to
+four figures or tables, and every comparison of two processes, designs or methods should
+have one:
+
+- **Two processes side by side** → `compare`: one lane each, shared steps span both, steps
+  that differ are outlined. Use it whenever the paper weighs one way of doing something
+  against another.
+- **Exchanges between parties** (protocols, handshakes, workflows) → `sequence`.
+- **Numbers over time or against a variable** → `line`, with limits and thresholds drawn in.
+- **Magnitudes across a few items** → `bar`.
+- **Many exact values** → a Markdown table.
+
+Draw them with `python $CWP/scripts/figures.py spec.json -o evidence/name.svg` (spec format
+in `$CWP/references/visuals.md`). The SVG takes the theme's colours and fonts and follows
+light/dark. A figure carries claims like a sentence does: cite its data in the caption. Skip
+decoration; a figure earns its place by showing in a glance what prose would need a paragraph
+for. The build flags sections that compare things or pile up numbers without a figure or
+table.
+
 Figures go in a figure block, which numbers them and lets the caption carry markers:
 
 ```markdown
@@ -196,9 +217,8 @@ Case temperature against time at four loads; data from the bench log [^thermal-l
 :::
 ```
 
-Image paths are local; the build embeds them and rejects remote image URLs (they would break
-the standalone file). Charts and diagrams you make are welcome; say in the caption what data
-they draw on and cite it.
+Image paths are local; the build inlines SVGs and embeds other images, and rejects remote
+image URLs (they would break the standalone file).
 
 ### 4. Write `sources.json`
 
@@ -321,6 +341,8 @@ change one, read `$CWP/references/themes.md`.
   files; non-English, paywalled and abstract-only sources; writing the relevance line.
 - `references/themes.md`: theme tokens, adding a theme pack, fonts and licences.
 - `scripts/build.py`: builder and validator (standard library; uses `pdftotext` if present).
+- `references/visuals.md`: figure specs for `figures.py` (line, bar, compare, sequence).
+- `scripts/figures.py`: draws theme-aware SVG figures from a JSON spec (standard library).
 - `scripts/render.py`: optional screenshot check (needs Playwright).
 - `assets/`: `template.html` (skeleton), `base.css` (layout), `app.js` (page behaviour),
   `themes/`, `fonts/`, `vendor/marked.umd.js` (Markdown renderer, MIT).
