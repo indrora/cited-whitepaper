@@ -530,6 +530,70 @@ def cross_check(paper: dict, sources: list[dict], rep: Report) -> list[dict]:
     return sorted(sources, key=lambda s: rank.get(s["id"], len(rank)))
 
 
+# ── style ────────────────────────────────────────────────────────────────────
+
+ANNOUNCE_RE = re.compile(
+    r"\b(in this (?:white)?paper|this (?:white)?paper(?:'s)?\b|the present paper|"
+    r"this section|the (?:next|following|previous|preceding) sections?|as (?:mentioned|noted|discussed|stated) (?:above|earlier|before)|"
+    r"the body\b|we will (?:now )?(?:examine|explore|look|discuss|review|consider|show|see)|"
+    r"it is (?:important|worth|interesting) (?:to note|noting)|in conclusion|needless to say)", re.I)
+LABEL_RE = re.compile(r"(?m)^\s*(?:In scope|Out of scope|Scope|Purpose|Aim|Objective)s?\s*:")
+FIRST_SINGULAR_RE = re.compile(r"(?<![\w.-])(?:I|I'm|I've|I'd|I'll|me|my|mine|myself)(?![\w-])")
+ROMAN_CONTEXT_RE = re.compile(r"(?:Table|Phase|Type|Class|Part|Figure|Appendix|Level|Grade|Mark|Stage|Tier|Category|Chapter|Volume|Series|Gen)\s+$", re.I)
+PASSIVE_RE = re.compile(
+    r"\b(?:is|are|was|were|be|been|being)\s+(?:\w+ly\s+)?(?:\w+ed|known|shown|given|made|taken|seen|found|built|done|written|"
+    r"held|run|set|put|drawn|kept|left|cut|paid|told|meant|chosen|driven|grown|thrown|begun|brought|bought|caught|sent|spent|"
+    r"sold|said|read|led|fed|met|lost|won|hidden|broken|spoken|stolen|frozen|worn|torn|sworn)\b", re.I)
+
+
+def prose_only(md: str) -> str:
+    """The authors' own words: drop code, tables, figure media, quotations, images, markers and HTML."""
+    t = strip_code(md)
+    t = FIGURE_RE.sub("", t)
+    t = "\n".join(l for l in t.splitlines() if not l.lstrip().startswith(("|", ">", "<", "!")))
+    t = CITE_RE.sub("", t)
+    t = re.sub(r"\"[^\"\n]{0,400}\"|“[^”\n]{0,400}”", "\"…\"", t)   # quoted words are someone else's
+    return t
+
+
+def sentences(text: str) -> list[str]:
+    flat = re.sub(r"\s+", " ", text)
+    return [s.strip() for s in re.split(r"(?<=[.!?])\s+(?=[A-Z0-9\"“(])", flat) if len(s.split()) >= 4]
+
+
+def style_check(paper: dict, rep: Report) -> None:
+    parts = [("Research task", paper.get("task", "")), ("Background", paper.get("background", "")),
+             ("Overview", paper.get("overview", ""))]
+    parts += [(s["title"], s["md"]) for s in paper.get("sections", [])]
+    parts += [("Key takeaways", paper.get("takeaways", "")), ("Further research", paper.get("further", ""))]
+    openings: dict[str, list[str]] = {}
+    for title, md in parts:
+        where = f"paper.md § {title}"
+        text = prose_only(md)
+        hits = sorted({m.group(0).lower() for m in ANNOUNCE_RE.finditer(text)})
+        if hits:
+            rep.warn(f"{where}: narrates the document instead of saying the thing: {', '.join(repr(h) for h in hits)}")
+        if LABEL_RE.search(text):
+            rep.warn(f"{where}: label-style line ('Scope:' etc.); write it as a sentence")
+        singular = [m for m in FIRST_SINGULAR_RE.finditer(text)
+                    if not ROMAN_CONTEXT_RE.search(text[max(0, m.start() - 14):m.start()])]
+        if singular:
+            ctx = text[max(0, singular[0].start() - 30):singular[0].end() + 30].replace("\n", " ")
+            rep.warn(f"{where}: first person singular ({len(singular)}×, e.g. …{ctx.strip()}…); the authors speak as 'we'")
+        sents = [s for s in sentences(text) if not re.match(r"^([-*+]|\d+\.)\s", s)]
+        passive = [s for s in sents if PASSIVE_RE.search(s)]
+        if len(passive) >= 3 and len(passive) / max(1, len(sents)) > 0.2:
+            eg = " | ".join(" ".join(s.split()[:9]) + "…" for s in passive[:3])
+            rep.warn(f"{where}: {len(passive)} of {len(sents)} sentences are passive; name who does what. e.g. {eg}")
+        for para in re.split(r"\n\s*\n", text):
+            words = re.findall(r"[A-Za-z']+", para.strip())
+            if len(words) >= 8 and not re.match(r"^\s*([-*+]|\d+\.)\s", para):
+                openings.setdefault(" ".join(words[:2]).lower(), []).append(title)
+    repeats = {k: v for k, v in openings.items() if len(v) >= 3}
+    for k, v in repeats.items():
+        rep.warn(f"paper.md: {len(v)} paragraphs open with '{k}…' ({', '.join(dict.fromkeys(v))}); vary the openings")
+
+
 # ── output ───────────────────────────────────────────────────────────────────
 
 def render(fields: dict[str, str]) -> str:
@@ -561,6 +625,8 @@ def main() -> int:
     sources = load_sources(workdir, rep)
     if paper and sources:
         sources = cross_check(paper, sources, rep)
+    if paper:
+        style_check(paper, rep)
 
     meta = paper.get("meta", {}) if paper else {}
     theme_name, font_css, theme_css = load_theme(args.theme or meta.get("theme") or DEFAULT_THEME, rep)

@@ -62,7 +62,7 @@ paper; look and feel come from a theme pack (see "Themes").
 
 ### 1. Pin down the research task
 
-State the task in one or two sentences a reader could use to judge whether the paper succeeded:
+State the task in a few sentences a reader could use to judge whether the paper succeeded:
 the question, and the scope (what is in, what is deliberately out). If the request is broad,
 choose the most useful reading and say so in the task statement rather than asking, unless the
 readings would produce genuinely different papers.
@@ -110,15 +110,17 @@ author: Prepared for A. Reader
 ---
 
 # Research task
-The question and its scope, in one or two sentences.
+A USB-C source will not raise VBUS above 5 V until the device asks, and asking takes a
+protocol stack. We set out the least a sink-only device must implement to get 20 V, and when
+a one-chip controller is the better trade. (Standard Power Range fixed supplies only.)
 
 # Background
 What the reader must know before the body makes sense: definitions, the state of play, why
 the question is live. Cited like everything else [^usb-pd-spec].
 
 # Overview
-A few sentences on how the body is organised and why in that order: the route, not the
-findings. (A linked list of the sections is generated under this text.)
+Two or three sentences tracing the argument: what each step establishes and why it comes
+before the next. (A linked list of the sections is generated under this text.)
 
 # A sink may only request what the source advertised
 Body sections are every other top-level heading. Title them with the point they make, not a
@@ -139,16 +141,41 @@ Optional front-matter keys: `kicker` (small label above the title, default "Whit
 
 How each part earns its place:
 
-- **Research task** is what the reader measures the paper against. No findings in it.
+- **Research task** is what the reader measures the paper against: the question and its scope,
+  in two to four sentences. Open with substance (the question, what is at stake, the fact that
+  makes it worth asking), never by announcing the paper. No findings in it.
 - **Background** is only what the body needs. If a paragraph could go without making a later
   section harder to follow, cut it.
-- **Overview** is a map. Results belong in the takeaways.
+- **Overview** traces the argument in terms of what it establishes ("Everything rests on the
+  2 A log, so we start there; the datasheet then sets the limits it must meet…"). Results
+  belong in the takeaways.
 - **Body sections** each make one point and carry the evidence for it. Lead with the claim,
   then support it. Tables for comparisons; figures where a picture is the evidence.
 - **Key takeaways** are conclusions, not a recap of section titles. No new claims; everything
   here must already be supported in the body.
 - **Further research** only when real questions remain (conflicting sources, missing data,
   something out of scope that matters). Otherwise leave the heading out.
+
+### Voice
+
+Write like an engineer briefing a colleague, not like a school report.
+
+- **We.** The authors speak as "we": "We read the log as…", "We found no trial that…". Never
+  "I", and don't stand in for yourselves with "this paper", "this whitepaper" or "the author".
+- **Active voice.** Name who does what: "The source advertises its capabilities", not
+  "capabilities are advertised". Use the passive only when the actor is unknown or truly
+  beside the point, and then sparingly.
+- **No announcing.** Don't open the paper or a section with what it is about to do ("In this
+  paper we will…", "This section examines…"), and don't narrate the document's structure
+  ("the body starts with", "the next section", "as mentioned above"). Say the thing.
+- **Vary the language.** Stock transitions and repeated sentence openings make a short paper
+  read like a template. Read the first words of each paragraph in a row; if they rhyme,
+  rewrite some.
+- **Plain labels stay out of prose.** Write scope as a sentence, not "Scope: …".
+
+The build flags first-person singular, announcing and structure-narrating phrases,
+repeated paragraph openings and passive-heavy sections. Treat those flags like any other
+warning.
 
 Markers: put `[^id]` right after the claim it supports, before the full stop. Two sources:
 `[^a][^b]`. Reuse markers freely. Don't write footnote definitions (`[^id]: ...`); everything
