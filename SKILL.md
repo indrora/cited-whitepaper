@@ -60,20 +60,58 @@ paper; look and feel come from a theme pack (see "Themes").
 
 ## Workflow
 
-### 1. Pin down the research task
+### 1. Scope it out
 
-State the task in a few sentences a reader could use to judge whether the paper succeeded:
-the question, and the scope (what is in, what is deliberately out). If the request is broad,
-choose the most useful reading and say so in the task statement rather than asking, unless the
-readings would produce genuinely different papers.
+Before committing to a direction, take a quick first pass: a handful of searches and a skim of
+any attached files, enough to see the shape of the topic. Look for what the main sources
+actually say, where they disagree or run thin, terms the user used that the field uses
+differently, and whether the question's premise holds. Capture as you go (step 3 says how),
+since much of this material will end up cited. Keep it short: the point is to ask better
+questions, not to write the paper twice.
+
+### 2. Refine the question with the user
+
+Show what the first pass found, then ask three to five questions, and keep going until it is
+unambiguous what the user is trying to answer or achieve.
+
+**Present first**, in a few lines: what the sources say so far (with links), where they
+disagree or are thin, and anything that cuts against how the request was framed. The user
+should be able to answer the questions from this summary alone.
+
+**Then ask.** Each question should test an assumption, not collect preferences:
+
+- **The premise.** "Your question assumes the trials found productivity held steady. Two of
+  the four headline studies never measured output. Should we test the claim, or report what
+  the trials did measure?"
+- **The decision behind it.** What will the answer be used for: choosing a part, settling an
+  argument, writing a spec? That sets what counts as an answer and how much certainty it needs.
+- **Scope.** Which cases, versions, regions or years are in, and which nearby question the
+  user does *not* want answered.
+- **The standard of evidence.** Primary sources only, or practitioner reports too? Measured
+  results, or is the specification's word enough?
+- **Terms.** Where the user's word and the field's meaning part ("productivity" as output per
+  hour, or as a manager's rating).
+
+Write the options from what the first pass found, not generic choices, and recommend one where
+the evidence points that way. Use a question tool if one is available (if it takes fewer
+questions per call than you need, ask the rest in a second round), otherwise ask in plain text.
+
+Ask again only when the answers open a new ambiguity. Stop when you can write the research task
+in two to four sentences the user would sign: the question, what the answer is for, and the
+scope. That statement becomes the Research task section.
+
+If the user has said to go ahead without questions, or nobody is there to answer (a scheduled
+or unattended run), don't stall: take the most useful reading and state the assumptions you
+made in the Research task, so the reader can see what was decided for them.
 
 "Short" means about **900–1,500 words** of prose (tables and figures don't count), **3–5 body
 sections**, and typically **6–15 sources**. When the user says "keep it short", aim for the low
 end. Go longer only if asked, and then set `target_words` in the front matter.
 
-### 2. Research, capturing as you go
+### 3. Research in depth, capturing as you go
 
-Use web search for discovery and read every attached file in full. Favour primary sources
+With the question settled, go deep. Read every attached file in full and use web search for the
+rest. Favour primary sources
 (standards, datasheets, papers, official statistics, the original report) over pages that
 summarise them; when a secondary source is all you have, say so in its relevance.
 
@@ -96,7 +134,7 @@ Read `$CWP/references/evidence.md` before capturing anything that is not plain t
 (figures, tables, PDF pages, the user's own files, data, non-English or paywalled sources) or
 when unsure how much to quote.
 
-### 3. Write `paper.md`
+### 4. Write `paper.md`
 
 Front matter, then these top-level headings in this order. The three opening headings and
 `# Key takeaways` are fixed names; the build depends on them.
@@ -223,7 +261,7 @@ Case temperature against time at four loads; data from the bench log [^thermal-l
 Image paths are local; the build inlines SVGs and embeds other images, and rejects remote
 image URLs (they would break the standalone file).
 
-### 4. Write `sources.json`
+### 5. Write `sources.json`
 
 A list, one entry per source. A source used for several claims is still one entry holding each
 piece of material taken from it.
@@ -289,7 +327,7 @@ Any item may carry its own `url` (for example `#page=14` on a long PDF) when it 
 somewhere more specific than the source's. Quotes on HTML pages automatically get a "jump to
 passage" link. `note` and `table` text is Markdown, so escape a literal `*` or `_` with `\`.
 
-### 5. Build, then fix what it tells you
+### 6. Build, then fix what it tells you
 
 ```bash
 python $CWP/scripts/build.py work/ -o <output-dir>/<slug>.html
@@ -305,7 +343,7 @@ splits the passage (columns, a figure mid-sentence) and you have checked it by e
 `"checked": true` to that item. Warnings each point at something a reader would notice; resolve
 them or be able to say why not.
 
-### 6. Check it the way a sceptic would
+### 7. Check it the way a sceptic would
 
 - Pick the three claims the paper leans on hardest. Open each one's source entry and confirm
   the material shown says what the sentence claims, at the strength it claims it.
@@ -313,7 +351,7 @@ them or be able to say why not.
   It screenshots both tabs in light and dark and reports anything the page tried to fetch.
   Look for broken figures, overflowing tables and entries with nothing under Material.
 
-### 7. Deliver
+### 8. Deliver
 
 Hand over the single `.html` file by whatever route this environment uses for files (it also
 works as a published page, having no external dependencies). In the reply, give the headline
