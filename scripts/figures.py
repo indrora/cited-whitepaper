@@ -66,8 +66,8 @@ def t(x, y, s, cls="", anchor="start", extra=""):
     return f'<text x="{x:.1f}" y="{y:.1f}"{c}{a}{extra}>{escape(str(s))}</text>'
 
 
-def wrap(text: str, width_px: float) -> list[str]:
-    per = max(6, int(width_px / CHAR))
+def wrap(text: str, width_px: float, size: float = FONT) -> list[str]:
+    per = max(6, int(width_px / (CHAR * size / FONT)))
     lines, cur = [], ""
     for w in str(text).split():
         if cur and len(cur) + 1 + len(w) > per:
@@ -277,7 +277,9 @@ def sequence(spec: dict, uid: str) -> str:
     if not 2 <= n <= 4:
         raise SystemExit("sequence: 2 to 4 actors")
     margin = 70
-    xs = [margin + i * (W - 2 * margin) / (n - 1) for i in range(n)]
+    timed = [str(x["time"]) for x in spec["steps"] if x.get("time")]
+    right = max(margin, 24 + max((len(x) for x in timed), default=0) * CHAR * 0.92)   # room for timing notes
+    xs = [margin + i * (W - margin - right) / (n - 1) for i in range(n)]
     pos = {a: xs[i] for i, a in enumerate(actors)}
     out = []
     head = f"ah{uid}"
@@ -295,10 +297,10 @@ def sequence(spec: dict, uid: str) -> str:
         if "note" in s:
             over = s.get("over", actors)
             xa, xb = min(pos[o] for o in over), max(pos[o] for o in over)
-            w = min(W - 8, max(220, xb - xa + 60))
-            lines = wrap(s["note"], w - 16)
+            w = min(xs[-1] - xs[0] + 120, max(200, xb - xa + 60))
+            lines = wrap(s["note"], w - 16, 11)
             h = len(lines) * 14 + 10
-            cx = min(max((xa + xb) / 2, w / 2 + 4), W - w / 2 - 4)   # keep the note inside the figure
+            cx = min(max((xa + xb) / 2, w / 2 + 4), xs[-1] + 60 - w / 2)   # keep the note inside the lanes
             body.append(f'<rect x="{cx - w / 2:.1f}" y="{y - 6}" width="{w:.1f}" height="{h}" class="band"/>')
             body += [t(cx, y + 8 + k * 14, ln, "small", "middle") for k, ln in enumerate(lines)]
             y += h + 10
@@ -306,12 +308,12 @@ def sequence(spec: dict, uid: str) -> str:
         a, b = pos[s["from"]], pos[s["to"]]
         cls = "msg" + (" reply" if s.get("reply") else "") + (" accent" if s.get("accent") else "")
         mk = f"{head}a" if s.get("accent") else head
-        lines = wrap(s.get("label", ""), abs(b - a) - 12)
+        lines = wrap(s.get("label", ""), abs(b - a) - 12, 11)
         body += [t((a + b) / 2, y + k * 14, ln, "small" + (" strong" if s.get("accent") else ""), "middle") for k, ln in enumerate(lines)]
         y += (len(lines) - 1) * 14 + 6
         body.append(f'<line x1="{a:.1f}" y1="{y}" x2="{b + (-3 if b > a else 3):.1f}" y2="{y}" class="{cls}" stroke-width="1.5" marker-end="url(#{mk})"/>')
         if s.get("time"):
-            body.append(t(W - 4, y + 4, s["time"], "mute small", "end"))
+            body.append(t(xs[-1] + 14, y + 4, s["time"], "mute small"))
         y += 28
     for a in actors:
         out.append(f'<line x1="{pos[a]:.1f}" y1="30" x2="{pos[a]:.1f}" y2="{y - 10}" class="life"/>')
