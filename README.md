@@ -18,5 +18,12 @@ python scripts/build.py --list-themes
 python scripts/build.py path/to/work -o paper.html [--theme graphite]
 ```
 
-Third-party files: IBM Plex Sans and Slabo 27px (SIL Open Font License 1.1, licences in
-`assets/fonts/`), marked (MIT, `assets/vendor/marked.LICENSE`).
+## Licence
+
+The skill's own files (instructions, scripts, stylesheets, page script, theme packs, references
+and test cases) are dedicated to the public domain under CC0 1.0 Universal; see `LICENSE`.
+
+Bundled third-party files keep their own licences:
+
+- IBM Plex Sans and Slabo 27px fonts: SIL Open Font License 1.1 (`assets/fonts/*.OFL.txt`).
+- marked (Markdown renderer): MIT (`assets/vendor/marked.LICENSE`).
